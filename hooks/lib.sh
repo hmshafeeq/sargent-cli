@@ -18,7 +18,7 @@ SARGENT_TARGETS="darwin-arm64 darwin-x64 linux-x64 windows-x64"
 # the commit that records a passing smoke run of the .exe in Git Bash on
 # real Windows (AGENTS.md, "Adding a subcommand"). A release candidate always
 # carries the asset, so that run has a binary to test.
-SARGENT_WINDOWS_FINAL=no
+SARGENT_WINDOWS_FINAL=yes
 
 # The toolchain that cross-builds windows-x64. scripts/dist-local-release.sh
 # and release.yml refuse any other version.
