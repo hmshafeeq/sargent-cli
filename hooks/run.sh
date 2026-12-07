@@ -28,7 +28,7 @@ if [ ! -x "$bin" ]; then
 	3)
 		case $target in
 		windows-x64)
-			echo "sargent: release $tag has no Windows build. A final release ships windows-x64 only after a smoke run on real Windows." >&2
+			echo "sargent: release $tag has no Windows build. A final release ships windows-x64 only while SARGENT_WINDOWS_FINAL=yes in dist/hooks/lib.sh." >&2
 			echo "fix: pin a release-candidate tag (vX.Y.Z-rcN) in the hook entry and in rev, or commit from WSL2 (Ubuntu), where the linux-x64 release runs." >&2
 			;;
 		*)
