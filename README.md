@@ -10,7 +10,7 @@ Add this to the repo's `.pre-commit-config.yaml`:
 default_install_hook_types: [pre-commit, pre-push, commit-msg]
 repos:
   - repo: https://github.com/hmshafeeq/sargent-cli
-    rev: v3.10.0-rc18
+    rev: v3.11.0-rc1
     hooks:
       - id: sargent-commit
       - id: sargent-msg
@@ -21,7 +21,7 @@ To run the rules of `.sargent/sargent.jsonc` (such as `rules.comments`) on every
 
 To pin the commit instead of the tag, run `pre-commit autoupdate --freeze --repo https://github.com/hmshafeeq/sargent-cli` after you add it. The next section says why a commit pin is stronger.
 
-Then run `pre-commit install` once in each clone. On the first commit, the hook downloads the binary for `rev` into `~/.cache/sargent/` and checks it. Later commits use that copy. You do not need Rust or a GitHub token.
+Then [install the CLI](#install-the-cli) and run `sargent git install` once in each clone. It also runs `pre-commit install`. Its push hook runs the binary at `~/.local/bin/sargent`, so a push to a protected branch is refused without it. On the first commit, the hook downloads the binary for `rev` into `~/.cache/sargent/` and checks it. Later commits use that copy. You do not need Rust or a GitHub token. To commit from Git Bash, run `pre-commit install` instead.
 
 If the download fails, the commit stops with a `fix:` line. Check the network and commit again.
 
@@ -32,17 +32,17 @@ A final release (a tag with no hyphen) does not carry `windows-x64` yet. Only re
 ## Install the CLI
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/hmshafeeq/sargent-cli/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/hmshafeeq/sargent-cli/main/install.sh | sh -s -- <tag>
 ```
 
-The script installs to `~/.local/bin/sargent`. To install somewhere else, set `SARGENT_INSTALL_DIR`. To install a named release, run `sh -s -- v3.10.0-rc18` in place of `sh`.
+The script installs to `~/.local/bin/sargent`. To install somewhere else, set `SARGENT_INSTALL_DIR`. `<tag>` is the release that the repo's `.pre-commit-config.yaml` pins: its `rev`, such as `v3.11.0-rc1`, or the version in the comment beside a commit `rev`. Without `-s -- <tag>`, the script installs the newest final release, which can be older than that pin and write an older push hook.
 
 ## Upgrade the CLI
 
 | Command | Result |
 |---|---|
 | `sargent upgrade` | Installs the latest release and keeps the old binary as `sargent.previous`. A release candidate upgrades to its release. |
-| `sargent upgrade v3.10.0-rc18` | Installs that release. A release you already run changes nothing. |
+| `sargent upgrade v3.11.0-rc1` | Installs that release. A release you already run changes nothing. |
 | `sargent upgrade --check` | Prints the installed and latest tags. Exits 10 when a newer release exists. |
 | `sargent upgrade --rollback` | Swaps `sargent` and `sargent.previous`. |
 

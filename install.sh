@@ -1,7 +1,8 @@
 #!/bin/sh
 # Installs the sargent CLI from a signed release.
-#   curl -fsSL https://raw.githubusercontent.com/hmshafeeq/sargent-cli/main/install.sh | sh
-#   curl -fsSL .../install.sh | sh -s -- v3.10.0-rc18      a named release
+#   curl -fsSL https://raw.githubusercontent.com/hmshafeeq/sargent-cli/main/install.sh | sh -s -- v3.11.0-rc1
+# Pass the tag that the repository's .pre-commit-config.yaml pins. With no tag
+# it installs the newest final release.
 # SARGENT_INSTALL_DIR replaces ~/.local/bin.
 set -eu
 
