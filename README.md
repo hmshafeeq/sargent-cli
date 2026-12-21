@@ -10,7 +10,7 @@ Add this to the repo's `.pre-commit-config.yaml`:
 default_install_hook_types: [pre-commit, pre-push, commit-msg]
 repos:
   - repo: https://github.com/hmshafeeq/sargent-cli
-    rev: v3.11.0-rc3
+    rev: v3.11.0-rc4
     hooks:
       - id: sargent-commit
       - id: sargent-msg
@@ -29,20 +29,30 @@ On Windows, commit from Git Bash (Git for Windows). The hooks download `sargent-
 
 A final release (a tag with no hyphen) does not carry `windows-x64` yet. Only release candidates, such as `v3.5.0-rc1`, do. On a final release the hook stops with a `fix:` line. Pin a release-candidate tag, or commit from WSL2 (Ubuntu), where the `linux-x64` release runs in full. The CLI below is not built for Windows.
 
+## Contributing on Windows
+
+Commit from WSL2 (Ubuntu). The git hooks can run `sargent check`, and its `ast:` rules need the Linux builds of sargent and ast-grep. Neither runs on native Windows yet (hmshafeeq/sargent#455).
+
+1. Install WSL2 with Ubuntu.
+2. Clone the repository inside WSL, for example `~/code/<repo>`, not under `/mnt/c`.
+3. Use the WSL git from your editor: VS Code Remote - WSL, or PhpStorm with the WSL git executable.
+4. In WSL, run `sudo apt install curl git unzip openssh-client` and install the project's toolchain.
+5. Run `pre-commit install`. Then [install the CLI](#install-the-cli) with the tag the repo pins, and place its pinned ast-grep with `sargent install --ast-grep`.
+
 ## Install the CLI
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/hmshafeeq/sargent-cli/main/install.sh | sh -s -- <tag>
 ```
 
-The script installs to `~/.local/bin/sargent`. To install somewhere else, set `SARGENT_INSTALL_DIR`. `<tag>` is the release that the repo's `.pre-commit-config.yaml` pins: its `rev`, such as `v3.11.0-rc3`, or the version in the comment beside a commit `rev`. Without `-s -- <tag>`, the script installs the newest final release, which can be older than that pin and write an older push hook.
+The script installs to `~/.local/bin/sargent`. To install somewhere else, set `SARGENT_INSTALL_DIR`. `<tag>` is the release that the repo's `.pre-commit-config.yaml` pins: its `rev`, such as `v3.11.0-rc4`, or the version in the comment beside a commit `rev`. Without `-s -- <tag>`, the script installs the newest final release, which can be older than that pin and write an older push hook.
 
 ## Upgrade the CLI
 
 | Command | Result |
 |---|---|
 | `sargent upgrade` | Installs the latest release and keeps the old binary as `sargent.previous`. A release candidate upgrades to its release. |
-| `sargent upgrade v3.11.0-rc3` | Installs that release. A release you already run changes nothing. |
+| `sargent upgrade v3.11.0-rc4` | Installs that release. A release you already run changes nothing. |
 | `sargent upgrade --check` | Prints the installed and latest tags. Exits 10 when a newer release exists. |
 | `sargent upgrade --rollback` | Swaps `sargent` and `sargent.previous`. |
 
