@@ -10,7 +10,7 @@ Add this to the repo's `.pre-commit-config.yaml`:
 default_install_hook_types: [pre-commit, pre-push, commit-msg]
 repos:
   - repo: https://github.com/hmshafeeq/sargent-cli
-    rev: v3.11.0-rc6
+    rev: v3.11.0-rc7
     hooks:
       - id: sargent-commit
       - id: sargent-msg
@@ -45,14 +45,14 @@ Commit from WSL2 (Ubuntu). The git hooks can run `sargent check`, and its `ast:`
 curl -fsSL https://raw.githubusercontent.com/hmshafeeq/sargent-cli/main/install.sh | sh -s -- <tag>
 ```
 
-The script installs to `~/.local/bin/sargent`. To install somewhere else, set `SARGENT_INSTALL_DIR`. `<tag>` is the release that the repo's `.pre-commit-config.yaml` pins: its `rev`, such as `v3.11.0-rc6`, or the version in the comment beside a commit `rev`. Without `-s -- <tag>`, the script installs the newest final release, which can be older than that pin and write an older push hook.
+The script installs to `~/.local/bin/sargent`. To install somewhere else, set `SARGENT_INSTALL_DIR`. `<tag>` is the release that the repo's `.pre-commit-config.yaml` pins: its `rev`, such as `v3.11.0-rc7`, or the version in the comment beside a commit `rev`. Without `-s -- <tag>`, the script installs the newest final release, which can be older than that pin and write an older push hook.
 
 ## Upgrade the CLI
 
 | Command | Result |
 |---|---|
 | `sargent upgrade` | Installs the latest release and keeps the old binary as `sargent.previous`. A release candidate upgrades to its release. |
-| `sargent upgrade v3.11.0-rc6` | Installs that release. A release you already run changes nothing. |
+| `sargent upgrade v3.11.0-rc7` | Installs that release. A release you already run changes nothing. |
 | `sargent upgrade --check` | Prints the installed and latest tags. Exits 10 when a newer release exists. |
 | `sargent upgrade --rollback` | Swaps `sargent` and `sargent.previous`. |
 
