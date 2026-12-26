@@ -1,13 +1,14 @@
 #!/bin/sh
 # Installs the sargent CLI from a signed release.
-#   curl -fsSL https://raw.githubusercontent.com/hmshafeeq/sargent-cli/main/install.sh | sh -s -- v3.11.0-rc7
-# Pass the tag that the repository's .pre-commit-config.yaml pins. With no tag
-# it installs the newest final release.
+#   curl -fsSL https://raw.githubusercontent.com/hmshafeeq/sargent-cli/main/install.sh | sh -s -- v3.11.0-rc8
+# Pass the major version that the repository's hooks follow, such as v3, for the
+# release its channel names now, or a tag for that release. With no argument it
+# installs the newest final release.
 # SARGENT_INSTALL_DIR replaces ~/.local/bin.
 set -eu
 
-# Shared by hooks/run.sh, scripts/dist-publish.sh and scripts/dist-check.sh
-# (sourced) and by install.sh (inlined at publish). A release holds
+# Shared by hooks/run.sh, scripts/dist-publish.sh, scripts/dist-check.sh and
+# scripts/promote.sh (sourced) and by install.sh (inlined at publish). A release holds
 # sargent-<target>, TAG, SHA256SUMS over both, and SHA256SUMS.sig. Nothing is
 # trusted before that signature verifies against the allowed_signers file;
 # the binary must then match its sum and print its tag. `sargent upgrade`
@@ -15,6 +16,10 @@ set -eu
 # _sg_, so a caller's own variables survive.
 
 SARGENT_DIST_BASE=${SARGENT_DIST_BASE:-https://github.com/hmshafeeq/sargent-cli/releases}
+
+# Where the channel files live: one signed file per major version, such as v3,
+# on the `channel` branch of the dist repo. scripts/promote.sh writes them.
+SARGENT_CHANNEL_BASE=${SARGENT_CHANNEL_BASE:-https://raw.githubusercontent.com/hmshafeeq/sargent-cli/channel}
 
 # The asset name of every release target. sargent_target, `upgrade::target`
 # and the release.yml matrix name the same set; tests/dist.rs compares them.
@@ -90,6 +95,16 @@ sargent_valid_tag() {
 	awk 'BEGIN { exit !(ARGV[1] ~ /^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$/) }' "$1"
 }
 
+# sargent_major TAG: its channel, such as v3 for v3.11.0-rc8.
+sargent_major() {
+	echo "${1%%.*}"
+}
+
+# sargent_valid_channel NAME: v and a major version, such as v3.
+sargent_valid_channel() {
+	awk 'BEGIN { exit !(ARGV[1] ~ /^v[0-9]+$/) }' "$1"
+}
+
 # sargent_need: the tools a download needs, each with its own fix line.
 sargent_need() {
 	command -v curl >/dev/null 2>&1 ||
@@ -108,12 +123,90 @@ sargent_sha256() {
 	fi
 }
 
-# sargent_fetch URL DEST: returns 2 when the download fails.
+# sargent_fetch URL DEST: returns 2 when the download fails. The curl 8.14.1 of
+# macOS exits 0 after a failed download with --retry, so the file decides too.
 sargent_fetch() {
+	rm -f "$2"
 	case "$1" in
 	https://*) curl -fsSL --retry 2 --max-time 120 --proto =https --proto-redir =https -o "$2" "$1" ;;
 	*) curl -fsSL --retry 2 --max-time 120 -o "$2" "$1" ;;
 	esac || return 2
+	[ -s "$2" ] || return 2
+}
+
+# A channel file is a signed text of three lines, then its ssh signature:
+#   sargent-channel v3
+#   serial 1798272000
+#   tag v3.11.0-rc8
+# One file holds both, so a reader never pairs a new text with an old
+# signature. The serial only grows, so an old signed file cannot come back.
+
+# sargent_channel_field FILE CHANNEL KEY: the value of KEY, or nothing when
+# FILE is no file of CHANNEL.
+sargent_channel_field() {
+	awk -v head="sargent-channel $2" -v key="$3" '
+		NR == 1 && $0 != head { exit }
+		/^-----BEGIN/ { exit }
+		$1 == key && NF == 2 { print $2; exit }' "$1" 2>/dev/null || :
+}
+
+# sargent_channel_tag FILE CHANNEL: the release FILE names, or nothing when it
+# names none of this major version.
+sargent_channel_tag() {
+	_sg_ctag=$(sargent_channel_field "$1" "$2" tag)
+	sargent_valid_tag "$_sg_ctag" || return 0
+	[ "$(sargent_major "$_sg_ctag")" = "$2" ] || return 0
+	echo "$_sg_ctag"
+}
+
+# sargent_channel_serial FILE CHANNEL: its serial, or 0.
+sargent_channel_serial() {
+	_sg_serial=$(sargent_channel_field "$1" "$2" serial)
+	case "$_sg_serial" in
+	'' | *[!0-9]*) echo 0 ;;
+	*) echo "$_sg_serial" ;;
+	esac
+}
+
+# sargent_channel_verify FILE CHANNEL SIGNERS WORK: returns 1 unless the
+# release key signed FILE as a channel file that names a release of CHANNEL.
+sargent_channel_verify() {
+	: >"$4/body"
+	: >"$4/sig"
+	awk -v body="$4/body" -v sig="$4/sig" '
+		/^-----BEGIN SSH SIGNATURE-----$/ { signed = 1 }
+		{ print > (signed ? sig : body) }' "$1"
+	ssh-keygen -Y verify -f "$3" -I sargent-release -n sargent-channel \
+		-s "$4/sig" <"$4/body" >/dev/null 2>&1 || return 1
+	[ -n "$(sargent_channel_tag "$4/body" "$2")" ] && [ "$(sargent_channel_serial "$4/body" "$2")" -gt 0 ]
+}
+
+# sargent_channel_fetch CHANNEL SIGNERS DEST: moves the newest channel file to
+# DEST. Returns 2 when the download fails, and 1 when a check fails or the
+# file is older than the one at DEST; DEST then stays as it is. A commit waits
+# for it, so it gives up after 10 seconds and does not retry.
+sargent_channel_fetch() {
+	_sg_cwork=$(mktemp -d)
+	_sg_cst=0
+	sargent_channel_fetch_in "$1" "$2" "$3" "$_sg_cwork" || _sg_cst=$?
+	rm -r "$_sg_cwork"
+	return "$_sg_cst"
+}
+
+sargent_channel_fetch_in() {
+	case "$SARGENT_CHANNEL_BASE" in
+	https://*) curl -fsSL --connect-timeout 4 --max-time 10 --proto =https --proto-redir =https -o "$4/file" "$SARGENT_CHANNEL_BASE/$1" ;;
+	*) curl -fsSL --connect-timeout 4 --max-time 10 -o "$4/file" "$SARGENT_CHANNEL_BASE/$1" ;;
+	esac 2>/dev/null || return 2
+	sargent_channel_verify "$4/file" "$1" "$2" "$4" || {
+		echo "sargent: the $1 channel file is not signed by the release key, so it is not used" >&2
+		return 1
+	}
+	if [ -f "$3" ] && [ "$(sargent_channel_serial "$4/file" "$1")" -lt "$(sargent_channel_serial "$3" "$1")" ]; then
+		return 1
+	fi
+	mkdir -p "$(dirname "$3")" || return 1
+	cp "$4/file" "$3.tmp.$$" && mv -f "$3.tmp.$$" "$3"
 }
 
 # sargent_sum SUMS NAME: the signed sum of NAME, or nothing.
@@ -210,7 +303,15 @@ fix: run the CLI from WSL2 (Ubuntu). The hooks run from Git Bash through pre-com
 	if [ -z "$tag" ]; then
 		tag=$(sargent_latest "$signers") || sargent_die "cannot read the latest release"
 	fi
-	sargent_valid_tag "$tag" || sargent_die "$tag is not a release tag such as v3.4.0"
+	if sargent_valid_channel "$tag"; then
+		channel=$tag
+		state=$(mktemp)
+		sargent_channel_fetch "$channel" "$signers" "$state" || sargent_die "cannot read the $channel channel.
+fix: check the network, or pass a release tag."
+		tag=$(sargent_channel_tag "$state" "$channel")
+		rm -f "$state"
+	fi
+	sargent_valid_tag "$tag" || sargent_die "$tag is not a release tag such as v3.4.0, or a major version such as v3"
 	sargent_install "$tag" "$dest" "$signers" || sargent_die "install of $tag failed"
 	[ -n "${SARGENT_ALLOWED_SIGNERS:-}" ] || rm -f "$signers"
 	echo "installed $dest ($tag)"

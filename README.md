@@ -10,18 +10,20 @@ Add this to the repo's `.pre-commit-config.yaml`:
 default_install_hook_types: [pre-commit, pre-push, commit-msg]
 repos:
   - repo: https://github.com/hmshafeeq/sargent-cli
-    rev: v3.11.0-rc7
+    rev: v3.11.0-rc8
     hooks:
       - id: sargent-commit
       - id: sargent-msg
       - id: sargent-push
 ```
 
-To run the rules of `.sargent/sargent.jsonc` (such as `rules.comments`) on every commit, add `- id: sargent-check` under `sargent-commit`. It runs `sargent check --staged` against `.sargent/baseline.tsv`. It does not run on Windows: there the commit stops, so leave it out of a repo that a teammate commits to from Git Bash.
+To run the rules of `sargent.jsonc` in `.agents/sargent/` or `.sargent/` (such as `rules.comments`) on every commit, add `- id: sargent-check` under `sargent-commit`. It runs `sargent check --staged` against `baseline.tsv` in the same folder. It does not run on Windows: there the commit stops, so leave it out of a repo that a teammate commits to from Git Bash.
+
+The pin names a major version. The hooks run the release that the `v3` channel names, so a repo changes its pin only for a new major version. See [Which release the hooks run](#which-release-the-hooks-run).
 
 To pin the commit instead of the tag, run `pre-commit autoupdate --freeze --repo https://github.com/hmshafeeq/sargent-cli` after you add it. The next section says why a commit pin is stronger.
 
-Then [install the CLI](#install-the-cli) and run `sargent git install` once in each clone. It also runs `pre-commit install`. Its push hook runs the binary at `~/.local/bin/sargent`, so a push to a protected branch is refused without it. On the first commit, the hook downloads the binary for `rev` into `~/.cache/sargent/` and checks it. Later commits use that copy. You do not need Rust or a GitHub token. To commit from Git Bash, run `pre-commit install` instead.
+Then [install the CLI](#install-the-cli) and run `sargent git install` once in each clone. It also runs `pre-commit install`. Its push hook runs the binary at `~/.local/bin/sargent`, so a push to a protected branch is refused without it. On the first commit, the hook downloads the binary into `~/.cache/sargent/` and checks it. Later commits use that copy. You do not need Rust or a GitHub token. To commit from Git Bash, run `pre-commit install` instead.
 
 If the download fails, the commit stops with a `fix:` line. Check the network and commit again.
 
@@ -45,18 +47,27 @@ Commit from WSL2 (Ubuntu). The git hooks can run `sargent check`, and its `ast:`
 curl -fsSL https://raw.githubusercontent.com/hmshafeeq/sargent-cli/main/install.sh | sh -s -- <tag>
 ```
 
-The script installs to `~/.local/bin/sargent`. To install somewhere else, set `SARGENT_INSTALL_DIR`. `<tag>` is the release that the repo's `.pre-commit-config.yaml` pins: its `rev`, such as `v3.11.0-rc7`, or the version in the comment beside a commit `rev`. Without `-s -- <tag>`, the script installs the newest final release, which can be older than that pin and write an older push hook.
+The script installs to `~/.local/bin/sargent`. To install somewhere else, set `SARGENT_INSTALL_DIR`. `<tag>` is a release, such as `v3.11.0-rc8`, or a major version, such as `v3`, for the release its channel names now. CI should name the major version. Without `-s -- <tag>`, the script installs the newest final release, which can be older than that pin and write an older push hook.
 
 ## Upgrade the CLI
 
 | Command | Result |
 |---|---|
 | `sargent upgrade` | Installs the latest release and keeps the old binary as `sargent.previous`. A release candidate upgrades to its release. |
-| `sargent upgrade v3.11.0-rc7` | Installs that release. A release you already run changes nothing. |
+| `sargent upgrade v3.11.0-rc8` | Installs that release. A release you already run changes nothing. |
 | `sargent upgrade --check` | Prints the installed and latest tags. Exits 10 when a newer release exists. |
 | `sargent upgrade --rollback` | Swaps `sargent` and `sargent.previous`. |
 
-`sargent upgrade` changes only the CLI you type. The hooks in each repo run the release that the repo's `rev` names.
+`sargent upgrade` changes only the CLI you type. The hooks in each repo run the release of the channel.
+
+## Which release the hooks run
+
+A channel is one signed file per major version, such as [`v3`](https://raw.githubusercontent.com/hmshafeeq/sargent-cli/channel/v3). It names one release of that major version.
+
+- The hook reads the file once a day. A new release reaches every repo within a day, with no commit there.
+- With no network, or with a file that fails its check, the hook keeps the release it ran last. In a new clone it runs the release of `rev`.
+- `cat ~/.cache/sargent/channel/v3.ran` prints the release the hook ran last. To read the channel now, delete `~/.cache/sargent/channel`.
+- Within a major version, a new layout check reports a note and does not stop a commit.
 
 ## How a download is checked
 
@@ -74,6 +85,7 @@ The checks stop a changed binary on the download path. A copy that differs from 
 
 The checks do not stop these cases:
 
-- **A changed dist repo.** The hook script and `install.sh` read the key from this repo. Anyone who can write to this repo can change the scripts, the key and the tags together. `sargent upgrade` is the exception: its key is built into the binary. A `rev` pinned to a commit keeps a repo on the files it pinned, so a moved tag cannot change its hooks. A `rev` pinned to a tag follows the tag.
+- **A changed dist repo.** The hook script and `install.sh` read the key from this repo. Anyone who can write to this repo can change the scripts, the key and the tags together. `sargent upgrade` is the exception: its key is built into the binary. A `rev` pinned to a commit keeps a repo on the scripts and the key it pinned, so a moved tag cannot change them. The binary follows the channel: only a file that the release key signed can name another release, and only one of the same major version.
 - **A changed cache.** The hook checks the binary once, when it downloads it to `~/.cache/sargent/`. It does not hash it again on each commit. A program that runs as you can change that copy, but it can also change the hook script in `~/.cache/pre-commit/` or `.git/hooks/`, so a second hash would not stop it.
+- **An old channel file.** The hook refuses a channel file older than the one it holds. A new clone holds none, so it can be served an old signed file until the next read.
 - **An old release served as the latest.** The signed `TAG` holds no date. If someone serves an older signed release as the latest, `sargent upgrade --check` reports that you are current. `sargent upgrade` never installs an older release than the one you run.
