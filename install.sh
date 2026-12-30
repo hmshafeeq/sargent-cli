@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs the sargent CLI from a signed release.
-#   curl -fsSL https://raw.githubusercontent.com/hmshafeeq/sargent-cli/main/install.sh | sh -s -- v3.11.0-rc8
+#   curl -fsSL https://raw.githubusercontent.com/hmshafeeq/sargent-cli/main/install.sh | sh -s -- v3.11.0-rc9
 # Pass the major version that the repository's hooks follow, such as v3, for the
 # release its channel names now, or a tag for that release. With no argument it
 # installs the newest final release.
